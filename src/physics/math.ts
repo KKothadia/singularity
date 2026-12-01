@@ -137,6 +137,38 @@ export function traceRay(
   return { outcome: 'max_steps', steps: maxSteps, finalPos: ray.pos, finalVel: ray.vel, minRadius };
 }
 
+/**
+ * Numerically measures the Schwarzschild black hole shadow radius (critical impact parameter b_c)
+ * via binary search, verifying Volume 8's analytical prediction: b_c ≈ (3√3 / 2) * rs ≈ 2.598 * rs.
+ */
+export function validateShadowRadius(mass = 0.5): {
+  measuredImpactParam: number;
+  ratioToRs: number;
+  theoreticalRatio: number;
+  relativeError: number;
+} {
+  const rs = 2 * mass;
+  let low = rs;
+  let high = 4.0 * rs;
+
+  for (let iter = 0; iter < 32; iter++) {
+    const mid = 0.5 * (low + high);
+    const res = traceRay({ x: mid, y: 0, z: 40 * rs }, { x: 0, y: 0, z: -1 }, mass, 4000, 0.03);
+    if (res.outcome === 'captured') {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+
+  const measuredImpactParam = 0.5 * (low + high);
+  const ratioToRs = measuredImpactParam / rs;
+  const theoreticalRatio = (3 * Math.sqrt(3)) / 2; // ≈ 2.598076
+  const relativeError = Math.abs(ratioToRs - theoreticalRatio) / theoreticalRatio;
+
+  return { measuredImpactParam, ratioToRs, theoreticalRatio, relativeError };
+}
+
 // Run verification when executed directly via Node.js
 const proc = (globalThis as Record<string, unknown>).process as
   | { argv?: string[]; exit?: (code: number) => void }
@@ -168,5 +200,15 @@ if (isMain) {
     console.error('VERIFICATION FAILED!');
     proc?.exit?.(1);
   }
-  console.log('All CPU RK4 geodesic capture/escape checks PASSED!');
+
+  const shadow = validateShadowRadius(mass);
+  console.log(
+    `Volume 8 Shadow Radius Check: measured=${shadow.ratioToRs.toFixed(4)}*rs, theoretical=${shadow.theoreticalRatio.toFixed(4)}*rs, relErr=${(shadow.relativeError * 100).toFixed(3)}%`
+  );
+  if (shadow.ratioToRs < 2.55 || shadow.ratioToRs > 2.65) {
+    console.error('SHADOW RADIUS VALIDATION FAILED!');
+    proc?.exit?.(1);
+  }
+
+  console.log('All CPU RK4 geodesic capture/escape & shadow-radius checks PASSED!');
 }
