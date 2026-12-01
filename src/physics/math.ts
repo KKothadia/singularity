@@ -138,6 +138,37 @@ export function traceRay(
 }
 
 /**
+ * Integrates a ray and records its 3D trajectory points for 2D geodesic visualization.
+ */
+export function sampleRayPath(
+  initialPos: Vec3,
+  initialVel: Vec3,
+  mass = 0.5,
+  maxSteps = 450,
+  stepScale = 1.0
+): { points: Vec3[]; outcome: TraceOutcome } {
+  const rs = 2 * mass;
+  let ray: RayState = { pos: { ...initialPos }, vel: { ...initialVel } };
+  const points: Vec3[] = [{ ...ray.pos }];
+
+  for (let i = 0; i < maxSteps; i++) {
+    const r = length(ray.pos);
+    if (r < rs) {
+      return { points, outcome: 'captured' };
+    }
+    if (r > 22 * Math.max(rs, 0.5)) {
+      return { points, outcome: 'escaped' };
+    }
+
+    const h = Math.max(0.015, Math.min(0.45, 0.02 * r * stepScale));
+    ray = rk4Step(ray, h, rs);
+    points.push({ ...ray.pos });
+  }
+
+  return { points, outcome: 'max_steps' };
+}
+
+/**
  * Numerically measures the Schwarzschild black hole shadow radius (critical impact parameter b_c)
  * via binary search, verifying Volume 8's analytical prediction: b_c ≈ (3√3 / 2) * rs ≈ 2.598 * rs.
  */

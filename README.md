@@ -30,23 +30,25 @@ $$h = \text{clamp}(0.02 \cdot r \cdot \text{stepScale},\ 0.015,\ 0.45)$$
 - **Keplerian Rotation:** Angular velocity follows $\omega \propto r^{-1.5}$ with orbital speed $\beta = \sqrt{M/r}$.
 - **Relativistic Doppler Beaming:** Observed intensity scales as $I_{\text{obs}} = D^3 I_{\text{em}}$, making the approaching side noticeably brighter and bluer while dimming and reddening the receding side.
 - **Gravitational Redshift:** Photon energy near the horizon is attenuated by $\sqrt{1 - r_s / r}$.
-- **Einstein Ring Starfield:** Escaping rays sample a multi-layer procedural FBM nebula and starfield, bending background stars into an Einstein ring around the photon sphere.
+- **Einstein Ring & Starfield:** Escaping rays sample a fast single-pass 3D grid-hash starfield (cool blue-white, pure white, and warm gold stars) over a deep cosmic void (`vec3(0.004, 0.005, 0.01)`), accented by a subtle exponential photon-ring glow around $r = 1.5\,r_s$.
+- **Swirling Thermal Accretion Disk:** Animated via a `time` uniform with a blackbody gradient from white-hot inner plasma to golden amber and deep crimson outer edges.
 
 ---
 
 ## Project Structure
 
 ```text
-├── index.html               # Full-viewport canvas host & page styling
+├── index.html               # Observatory HUD markup & collapsible physics drawer
 ├── package.json             # Vite, Three.js, Tweakpane, TypeScript scripts
 ├── tsconfig.json            # Strict TypeScript configuration
-├── experiment_log.md        # Engineering & debugging log across Phases 1–4
+├── experiment_log.md        # Engineering & debugging log
 └── src/
-    ├── main.ts              # WebGPURenderer, OrbitControls, Tweakpane UI, fallback
+    ├── style.css            # Glassmorphic dark HUD & Tweakpane theme
+    ├── main.ts              # WebGPURenderer, OrbitControls, HUD, Tweakpane, mini-map
     ├── physics/
-    │   └── math.ts          # CPU RK4 geodesic solver & shadow-radius validator
+    │   └── math.ts          # CPU RK4 geodesic solver, ray path sampler & validator
     └── shaders/
-        └── main.wgsl        # GPU RK4 raymarcher, accretion disk & starfield
+        └── main.wgsl        # Lean GPU RK4 raymarcher, accretion disk & starfield
 ```
 
 ---
@@ -86,11 +88,15 @@ To deploy, upload the generated `dist/` directory to **Vercel**, **Netlify**, or
 - **Scroll wheel:** Zoom in/out (`2.5` to `45.0` units)
 - **Right-click + drag:** Pan target
 
-### Tweakpane Panel (`Singularity Controls`)
-- **Black Hole Mass (`M`):** Adjusts $r_s = 2M$ (`0.1` – `5.0`, default `0.5`) and scales the accretion disk & shadow.
-- **Disk Brightness:** Scales accretion disk emission (`0.0` – `4.0`, default `1.6`).
-- **Max Steps:** Raymarching iteration cap (`100` – `800`, default `250` for integrated-GPU safety).
-- **Adaptive Step Scale:** Multiplier for $h = 0.02 \cdot r$ (`0.25` – `2.5`, default `1.0`).
-- **Render Scale:** Canvas pixel ratio (`0.5` – `1.5`, default `0.75` to prevent TDR timeouts on integrated GPUs).
-- **Frame Rate & Shadow Radius:** Live FPS readout and theoretical shadow radius ($2.60 \, r_s$).
-- **Reset Camera:** Restores the default orbital viewpoint.
+### Top-Left Observatory HUD
+Displays live **FPS**, **Schwarzschild Radius** ($r_s = 2M$), **Photon Sphere** ($1.5\,r_s$), and **Camera Distance**.
+
+### Tweakpane Panel (`Observatory Controls`)
+- **Performance Profile (`Potato` / `Laptop` / `Ultra`):** 1-click preset adjusting Render Scale (`0.5` / `0.75` / `1.0`) and Max Steps (`120` / `220` / `450`), defaulting to `Laptop` with DPR capped at `1.0`.
+- **Mass (`M`):** Adjusts $r_s = 2M$ (`0.1` – `5.0`, default `0.5`) and scales the accretion disk & shadow.
+- **Step Scale & Disk Brightness:** Fine-tune adaptive step multiplier (`0.25` – `2.5`) and disk emission (`0.0` – `4.0`).
+- **Camera Presets:** Quick jump buttons for **Edge-On Disk**, **Top-Down Shadow**, **Einstein Ring**, and **Reset View**.
+
+### Collapsible `Physics & Geodesics [+]` Drawer (Bottom-Left)
+- Collapsed by default for **zero CPU overhead** during normal rendering.
+- When opened, displays **live General Relativity equations** synced to slider values and a **2D Top-Down Geodesic Mini-Map** plotting the event horizon, photon sphere, and 7 live RK4 light rays computed via `src/physics/math.ts`.

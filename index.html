@@ -2,28 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Singularity — WebGPU Black Hole Ray Tracer</title>
-    <style>
-      html, body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        background: #000;
-        font-family: system-ui, -apple-system, sans-serif;
-      }
-      canvas {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
-    </style>
+    <title>Singularity — Relativistic Ray Tracer</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="hud-top-left" class="hud-panel">
+      <div class="hud-title">
+        <span class="hud-dot"></span>
+        SINGULARITY // RELATIVISTIC RAY TRACER
+      </div>
+      <div class="hud-metrics">
+        <div class="metric">
+          <span class="metric-label">FPS</span>
+          <span id="hud-fps" class="metric-value">--</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">r<sub>s</sub> = 2M</span>
+          <span id="hud-rs" class="metric-value">1.00</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">r<sub>ph</sub> = 1.5r<sub>s</sub></span>
+          <span id="hud-photon" class="metric-value">1.50</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">CAM DIST</span>
+          <span id="hud-dist" class="metric-value">12.20</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="physics-drawer-container">
+      <button id="physics-toggle" class="hud-panel hud-button" type="button" aria-expanded="false">
+        Physics &amp; Geodesics [+]
+      </button>
+      <div id="physics-drawer" class="hud-panel" hidden>
+        <div class="drawer-section-title">LIVE GENERAL RELATIVITY</div>
+        <div id="live-equations" class="equations-box"></div>
+        <div class="drawer-section-title">2D GEODESIC MINI-MAP (TOP-DOWN)</div>
+        <canvas id="geodesic-minimap" width="300" height="170"></canvas>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
