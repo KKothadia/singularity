@@ -1,35 +1,36 @@
 :root {
-  --hud-bg: rgba(10, 14, 23, 0.75);
-  --hud-border: rgba(56, 189, 248, 0.28);
-  --hud-border-bright: rgba(56, 189, 248, 0.55);
+  --hud-bg: rgba(10, 14, 23, 0.80);
+  --hud-border: rgba(56, 189, 248, 0.34);
+  --hud-border-bright: rgba(56, 189, 248, 0.68);
   --hud-accent: #38bdf8;
   --hud-amber: #fbbf24;
-  --hud-text: #e2e8f0;
-  --hud-muted: #94a3b8;
+  --hud-green: #34d399;
+  --hud-text: #f1f5f9;
+  --hud-muted: #cbd5e1;
   --hud-font: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Tweakpane v4 glassmorphic dark theme */
-  --tp-base-background-color: rgba(10, 14, 23, 0.78);
-  --tp-base-shadow-color: rgba(0, 0, 0, 0.5);
-  --tp-button-background-color: rgba(30, 41, 59, 0.85);
-  --tp-button-background-color-active: rgba(56, 189, 248, 0.35);
-  --tp-button-background-color-focus: rgba(56, 189, 248, 0.25);
-  --tp-button-background-color-hover: rgba(51, 65, 85, 0.95);
-  --tp-button-foreground-color: #e2e8f0;
-  --tp-container-background-color: rgba(15, 23, 42, 0.7);
-  --tp-container-background-color-active: rgba(30, 41, 59, 0.85);
-  --tp-container-background-color-focus: rgba(30, 41, 59, 0.8);
-  --tp-container-background-color-hover: rgba(30, 41, 59, 0.8);
-  --tp-container-foreground-color: #cbd5e1;
-  --tp-groove-foreground-color: rgba(56, 189, 248, 0.22);
-  --tp-input-background-color: rgba(15, 23, 42, 0.85);
-  --tp-input-background-color-active: rgba(30, 41, 59, 0.95);
-  --tp-input-background-color-focus: rgba(30, 41, 59, 0.95);
-  --tp-input-background-color-hover: rgba(30, 41, 59, 0.9);
-  --tp-input-foreground-color: #38bdf8;
-  --tp-label-foreground-color: #94a3b8;
-  --tp-monitor-background-color: rgba(15, 23, 42, 0.8);
-  --tp-monitor-foreground-color: #38bdf8;
+  /* Tweakpane v4 glassmorphic dark theme (larger, high-contrast typography) */
+  --tp-base-background-color: rgba(10, 14, 23, 0.82);
+  --tp-base-shadow-color: rgba(0, 0, 0, 0.55);
+  --tp-button-background-color: rgba(30, 41, 59, 0.9);
+  --tp-button-background-color-active: rgba(56, 189, 248, 0.38);
+  --tp-button-background-color-focus: rgba(56, 189, 248, 0.28);
+  --tp-button-background-color-hover: rgba(51, 65, 85, 0.98);
+  --tp-button-foreground-color: #f1f5f9;
+  --tp-container-background-color: rgba(15, 23, 42, 0.78);
+  --tp-container-background-color-active: rgba(30, 41, 59, 0.9);
+  --tp-container-background-color-focus: rgba(30, 41, 59, 0.85);
+  --tp-container-background-color-hover: rgba(30, 41, 59, 0.85);
+  --tp-container-foreground-color: #e2e8f0;
+  --tp-groove-foreground-color: rgba(56, 189, 248, 0.26);
+  --tp-input-background-color: rgba(15, 23, 42, 0.9);
+  --tp-input-background-color-active: rgba(30, 41, 59, 0.98);
+  --tp-input-background-color-focus: rgba(30, 41, 59, 0.98);
+  --tp-input-background-color-hover: rgba(30, 41, 59, 0.94);
+  --tp-input-foreground-color: #7dd3fc;
+  --tp-label-foreground-color: #cbd5e1;
+  --tp-monitor-background-color: rgba(15, 23, 42, 0.85);
+  --tp-monitor-foreground-color: #7dd3fc;
   --tp-base-font-family: var(--hud-font);
 }
 
@@ -54,19 +55,20 @@ canvas {
 
 .hud-panel {
   background: var(--hud-bg);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--hud-border);
-  border-radius: 8px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 12px rgba(56, 189, 248, 0.05);
+  border-radius: 10px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 0 12px rgba(56, 189, 248, 0.06);
 }
 
+/* Top-Left Telemetry HUD */
 #hud-top-left {
   position: fixed;
-  top: 14px;
-  left: 14px;
+  top: 16px;
+  left: 16px;
   z-index: 20;
-  padding: 10px 14px;
+  padding: 12px 16px;
   pointer-events: none;
 }
 
@@ -74,67 +76,113 @@ canvas {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   color: var(--hud-accent);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .hud-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--hud-accent);
-  box-shadow: 0 0 8px var(--hud-accent);
+  box-shadow: 0 0 10px var(--hud-accent);
 }
 
 .hud-metrics {
   display: flex;
-  gap: 16px;
+  gap: 18px;
   flex-wrap: wrap;
 }
 
 .metric {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .metric-label {
-  font-size: 9px;
-  letter-spacing: 0.06em;
+  font-size: 11px;
+  letter-spacing: 0.05em;
   color: var(--hud-muted);
   text-transform: uppercase;
 }
 
 .metric-value {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--hud-text);
 }
 
-/* Tweakpane top-right glassmorphic container */
+/* Tweakpane top-right glassmorphic container (improved readability) */
 .tp-dfwv {
-  top: 14px !important;
-  right: 14px !important;
-  width: 280px !important;
+  top: 16px !important;
+  right: 16px !important;
+  width: 316px !important;
   z-index: 20;
+  font-size: 12.5px !important;
 }
 
 .tp-dfwv > .tp-rotv {
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--hud-border);
-  border-radius: 8px !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  border-radius: 10px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  font-size: 12.5px !important;
+}
+
+.tp-lblv_l,
+.tp-fldv_t,
+.tp-btnv_t,
+.tp-lstv_s,
+.tp-txtv_i {
+  font-size: 12px !important;
+}
+
+/* Onboarding Hint Pill */
+#onboarding-hint {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  padding: 9px 16px;
+  font-size: 12.5px;
+  color: var(--hud-text);
+  letter-spacing: 0.03em;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+#onboarding-hint.fade-out {
+  opacity: 0;
+}
+
+#onboarding-hint kbd {
+  background: rgba(56, 189, 248, 0.2);
+  border: 1px solid var(--hud-border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: var(--hud-accent);
+  font-family: var(--hud-font);
+  font-size: 11.5px;
+}
+
+#show-hud-pill {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 30;
 }
 
 /* Bottom-left collapsible Physics & Geodesics drawer */
 #physics-drawer-container {
   position: fixed;
-  bottom: 14px;
-  left: 14px;
+  bottom: 16px;
+  left: 16px;
   z-index: 20;
   display: flex;
   flex-direction: column-reverse;
@@ -145,53 +193,124 @@ canvas {
 .hud-button {
   color: var(--hud-accent);
   font-family: var(--hud-font);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  padding: 8px 12px;
+  letter-spacing: 0.05em;
+  padding: 10px 14px;
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .hud-button:hover {
   border-color: var(--hud-border-bright);
-  background: rgba(15, 23, 42, 0.88);
+  background: rgba(15, 23, 42, 0.92);
 }
 
 #physics-drawer {
-  width: 316px;
-  padding: 12px;
+  width: 372px;
+  padding: 14px;
 }
 
 .drawer-section-title {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   color: var(--hud-accent);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .equations-box {
-  font-size: 10.5px;
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.65;
   color: var(--hud-text);
-  background: rgba(5, 8, 15, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 6px;
-  padding: 8px 10px;
-  margin-bottom: 10px;
+  background: rgba(5, 8, 15, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
   white-space: pre-wrap;
 }
 
 .equations-box .eq-val {
   color: var(--hud-amber);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 #geodesic-minimap {
-  width: 300px;
-  height: 170px;
+  width: 344px;
+  height: 190px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(4, 6, 12, 0.92);
+  cursor: crosshair;
+}
+
+.probe-readout {
+  margin-top: 6px;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--hud-muted);
+}
+
+.validator-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.validator-btn {
+  width: 100%;
+  font-size: 12px;
+  padding: 8px 12px;
+  text-align: center;
+}
+
+.shadow-result {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--hud-green);
+  min-height: 16px;
+}
+
+/* Scientific Annotations Overlay */
+#annotations-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 12;
+}
+
+#annotations-labels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 13;
+}
+
+.anno-badge {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  background: rgba(10, 14, 23, 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(56, 189, 248, 0.45);
   border-radius: 6px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  background: rgba(4, 6, 12, 0.9);
+  padding: 5px 9px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #f8fafc;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+}
+
+.anno-badge strong {
+  color: var(--hud-accent);
+  font-weight: 700;
+}
+
+.anno-badge.amber strong {
+  color: var(--hud-amber);
 }

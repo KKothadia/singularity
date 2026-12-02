@@ -89,14 +89,22 @@ To deploy, upload the generated `dist/` directory to **Vercel**, **Netlify**, or
 - **Right-click + drag:** Pan target
 
 ### Top-Left Observatory HUD
-Displays live **FPS**, **Schwarzschild Radius** ($r_s = 2M$), **Photon Sphere** ($1.5\,r_s$), and **Camera Distance**.
+Displays live **FPS**, **Frame Time (`ms`)**, **Ray Throughput (`M rays/s`)**, **Schwarzschild Radius** ($r_s = 2M$), **Photon Sphere** ($1.5\,r_s$), and **Camera Distance**. Press **`H`** at any time to hide/show the HUD for distraction-free viewing.
 
 ### Tweakpane Panel (`Observatory Controls`)
-- **Performance Profile (`Potato` / `Laptop` / `Ultra`):** 1-click preset adjusting Render Scale (`0.5` / `0.75` / `1.0`) and Max Steps (`120` / `220` / `450`), defaulting to `Laptop` with DPR capped at `1.0`.
-- **Mass (`M`):** Adjusts $r_s = 2M$ (`0.1` – `5.0`, default `0.5`) and scales the accretion disk & shadow.
-- **Step Scale & Disk Brightness:** Fine-tune adaptive step multiplier (`0.25` – `2.5`) and disk emission (`0.0` – `4.0`).
-- **Camera Presets:** Quick jump buttons for **Edge-On Disk**, **Top-Down Shadow**, **Einstein Ring**, and **Reset View**.
+- **Astrophysics & Solver:**
+  - **Mass (`M`):** Adjusts $r_s = 2M$ (`0.1` – `5.0`, default `0.5`) and scales the accretion disk & shadow.
+  - **Disk Brightness:** Scales accretion disk emission (`0.0` – `4.0`, default `1.65`).
+  - **Doppler Beaming:** Toggle relativistic beaming ($I_{\text{obs}} = D^3 I_{\text{em}}$) ON/OFF in real time.
+  - **Integrator (`RK4 (Accurate)` / `Euler (Drifts)`):** Compare 4th-order Runge-Kutta geodesics against naive Euler integration live.
+  - **Annotations:** Toggle projected 3D→2D scientific callouts (Event Horizon, Apparent Shadow, Lensed Secondary Disk, Doppler Boost).
+- **Camera & Capture:** Quick presets (**Edge-On Disk**, **Top-Down Shadow**, **Einstein Ring**), **Capture PNG** snapshot export, and **Hide HUD [H]**.
+- **Engine & GPU (Collapsed by default):**
+  - **Profile (`Eco` / `Balanced` / `Reference`):** 1-click preset adjusting Render Scale (`0.5×` / `0.75×` / `1.0×`) and Max Steps (`120` / `220` / `450`), defaulting to `Balanced` with DPR capped at `1.0`.
 
 ### Collapsible `Physics & Geodesics [+]` Drawer (Bottom-Left)
 - Collapsed by default for **zero CPU overhead** during normal rendering.
-- When opened, displays **live General Relativity equations** synced to slider values and a **2D Top-Down Geodesic Mini-Map** plotting the event horizon, photon sphere, and 7 live RK4 light rays computed via `src/physics/math.ts`.
+- When opened, displays:
+  - **Live General Relativity Equations** synced to slider values.
+  - **Interactive 2D Geodesic Mini-Map:** Hover over the mini-map to probe a live RK4 light ray at any impact parameter $b / r_s$ using `src/physics/math.ts` and see whether it is captured or escapes with deflection angle $\Delta\phi$.
+  - **Verify Shadow ($b_c \approx 2.6\,r_s$) Button:** Runs the numerical binary-search validator in-browser and displays measured vs. analytical shadow radius.

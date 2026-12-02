@@ -70,6 +70,14 @@ fn rk4Step(ray: Ray, h: f32, rs: f32) -> Ray {
     return next;
 }
 
+fn eulerStep(ray: Ray, h: f32, rs: f32) -> Ray {
+    let accel = geodesicAccel(ray.pos, ray.vel, rs);
+    var next: Ray;
+    next.vel = ray.vel + accel * h;
+    next.pos = ray.pos + next.vel * h;
+    return next;
+}
+
 // Fast single-pass 3D grid-hash starfield over a pitch-black cosmic void
 fn sampleStarfield(dir: vec3<f32>) -> vec3<f32> {
     let d = normalize(dir);
@@ -110,7 +118,8 @@ fn sampleAccretionDisk(
     rIn: f32,
     rOut: f32,
     diskBrightness: f32,
-    time: f32
+    time: f32,
+    dopplerEnabled: f32
 ) -> vec4<f32> {
     let r = length(hitPos.xz);
     if (r < rIn || r > rOut) {
@@ -136,7 +145,8 @@ fn sampleAccretionDisk(
     let gamma = 1.0 / sqrt(max(1.0 - beta * beta, 0.01));
     let rayDir = normalize(rayVel);
     let cosTheta = dot(-rayDir, tanDir);
-    let doppler = 1.0 / (gamma * max(1.0 - beta * cosTheta, 0.16));
+    let dopplerRaw = 1.0 / (gamma * max(1.0 - beta * cosTheta, 0.16));
+    let doppler = mix(1.0, dopplerRaw, dopplerEnabled);
     let beaming = clamp(doppler * doppler * doppler, 0.12, 4.4);
 
     // Gravitational redshift near event horizon
@@ -174,7 +184,9 @@ fn traceBlackHole(
     maxSteps: f32,
     stepScale: f32,
     diskBrightness: f32,
-    time: f32
+    time: f32,
+    dopplerEnabled: f32,
+    integratorMode: f32
 ) -> vec3<f32> {
     let ndc = uvCoord * 2.0 - 1.0;
     let aspect = resolution.x / max(resolution.y, 1.0);
@@ -216,7 +228,11 @@ fn traceBlackHole(
         // Adaptive step size (Volume 7): h = 0.02 * length(ray.pos)
         let h = clamp(0.02 * r * stepScale, 0.015, 0.45);
         let prevPos = ray.pos;
-        ray = rk4Step(ray, h, rs);
+        if (integratorMode > 0.5) {
+            ray = eulerStep(ray, h, rs);
+        } else {
+            ray = rk4Step(ray, h, rs);
+        }
 
         // Check equatorial accretion disk crossing (y = 0 plane)
         if (prevPos.y * ray.pos.y <= 0.0) {
@@ -224,7 +240,7 @@ fn traceBlackHole(
             if (denom > 0.00001) {
                 let t = abs(prevPos.y) / denom;
                 let hitPos = mix(prevPos, ray.pos, t);
-                let diskSample = sampleAccretionDisk(hitPos, ray.vel, rs, rIn, rOut, diskBrightness, time);
+                let diskSample = sampleAccretionDisk(hitPos, ray.vel, rs, rIn, rOut, diskBrightness, time, dopplerEnabled);
                 accumColor += (1.0 - accumAlpha) * diskSample.rgb;
                 accumAlpha += (1.0 - accumAlpha) * diskSample.a;
                 if (accumAlpha > 0.98) {

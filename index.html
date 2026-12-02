@@ -6,7 +6,12 @@
     <title>Singularity — Relativistic Ray Tracer</title>
   </head>
   <body>
-    <div id="hud-top-left" class="hud-panel">
+    <!-- Scientific Annotations Overlay (projected 3D -> 2D callouts) -->
+    <svg id="annotations-overlay" hidden></svg>
+    <div id="annotations-labels" hidden></div>
+
+    <!-- Top-Left Observatory Telemetry HUD -->
+    <div id="hud-top-left" class="hud-panel hud-element">
       <div class="hud-title">
         <span class="hud-dot"></span>
         SINGULARITY // RELATIVISTIC RAY TRACER
@@ -15,6 +20,14 @@
         <div class="metric">
           <span class="metric-label">FPS</span>
           <span id="hud-fps" class="metric-value">--</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">FRAME</span>
+          <span id="hud-ms" class="metric-value">-- ms</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">THROUGHPUT</span>
+          <span id="hud-rays" class="metric-value">-- M/s</span>
         </div>
         <div class="metric">
           <span class="metric-label">r<sub>s</sub> = 2M</span>
@@ -31,15 +44,39 @@
       </div>
     </div>
 
-    <div id="physics-drawer-container">
+    <!-- Bottom-Center Onboarding Hint -->
+    <div id="onboarding-hint" class="hud-panel hud-element">
+      Drag to Orbit · Scroll to Zoom · Press <kbd>H</kbd> to Hide HUD
+    </div>
+
+    <!-- Minimal pill shown only when HUD is hidden -->
+    <button id="show-hud-pill" class="hud-panel hud-button" type="button" hidden>
+      Show HUD [H]
+    </button>
+
+    <!-- Bottom-Left Collapsible Physics & Geodesics Drawer -->
+    <div id="physics-drawer-container" class="hud-element">
       <button id="physics-toggle" class="hud-panel hud-button" type="button" aria-expanded="false">
         Physics &amp; Geodesics [+]
       </button>
       <div id="physics-drawer" class="hud-panel" hidden>
         <div class="drawer-section-title">LIVE GENERAL RELATIVITY</div>
         <div id="live-equations" class="equations-box"></div>
-        <div class="drawer-section-title">2D GEODESIC MINI-MAP (TOP-DOWN)</div>
-        <canvas id="geodesic-minimap" width="300" height="170"></canvas>
+
+        <div class="drawer-header-row">
+          <span class="drawer-section-title">2D GEODESIC MINI-MAP (HOVER TO PROBE)</span>
+        </div>
+        <canvas id="geodesic-minimap" width="344" height="190"></canvas>
+        <div id="probe-readout" class="probe-readout">
+          Move cursor across left edge to probe a live geodesic ray.
+        </div>
+
+        <div class="validator-row">
+          <button id="verify-shadow-btn" class="hud-panel hud-button validator-btn" type="button">
+            Verify Shadow (b<sub>c</sub> ≈ 2.6 r<sub>s</sub>)
+          </button>
+          <div id="shadow-result" class="shadow-result"></div>
+        </div>
       </div>
     </div>
 
