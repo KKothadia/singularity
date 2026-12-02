@@ -7,78 +7,184 @@
   </head>
   <body>
     <!-- Scientific Annotations Overlay (projected 3D -> 2D callouts) -->
-    <svg id="annotations-overlay" hidden></svg>
+    <svg id="annotations-overlay"></svg>
     <div id="annotations-labels" hidden></div>
 
-    <!-- Top-Left Observatory Telemetry HUD -->
-    <div id="hud-top-left" class="hud-panel hud-element">
-      <div class="hud-title">
-        <span class="hud-dot"></span>
-        SINGULARITY // RELATIVISTIC RAY TRACER
-      </div>
-      <div class="hud-metrics">
-        <div class="metric">
-          <span class="metric-label">FPS</span>
-          <span id="hud-fps" class="metric-value">--</span>
+    <!-- Unified HUD Root (pointer-events: none; panels opt-in) -->
+    <div id="hud-root">
+      <!-- Top-Left Compact Telemetry Pill -->
+      <header id="telemetry-pill" class="panel">
+        <div class="pill-brand">SINGULARITY</div>
+        <div class="v-divider"></div>
+        <div class="pill-stat">
+          <span class="stat-label">FPS</span>
+          <span id="hud-fps" class="stat-value mono">--</span>
         </div>
-        <div class="metric">
-          <span class="metric-label">FRAME</span>
-          <span id="hud-ms" class="metric-value">-- ms</span>
+        <div class="v-divider"></div>
+        <div class="pill-stat">
+          <span class="stat-label">FRAME</span>
+          <span id="hud-ms" class="stat-value mono">-- ms</span>
         </div>
-        <div class="metric">
-          <span class="metric-label">THROUGHPUT</span>
-          <span id="hud-rays" class="metric-value">-- M/s</span>
+        <div class="v-divider"></div>
+        <div class="pill-stat">
+          <span class="stat-label">THROUGHPUT</span>
+          <span id="hud-rays" class="stat-value mono">-- M/s</span>
         </div>
-        <div class="metric">
-          <span class="metric-label">r<sub>s</sub> = 2M</span>
-          <span id="hud-rs" class="metric-value">1.00</span>
+        <div class="v-divider"></div>
+        <div class="pill-stat">
+          <span class="stat-label">R<sub>s</sub></span>
+          <span id="hud-rs" class="stat-value mono">1.00</span>
         </div>
-        <div class="metric">
-          <span class="metric-label">r<sub>ph</sub> = 1.5r<sub>s</sub></span>
-          <span id="hud-photon" class="metric-value">1.50</span>
+        <div class="v-divider"></div>
+        <div class="pill-stat">
+          <span class="stat-label">R<sub>ph</sub></span>
+          <span id="hud-photon" class="stat-value mono">1.50</span>
         </div>
-        <div class="metric">
-          <span class="metric-label">CAM DIST</span>
-          <span id="hud-dist" class="metric-value">12.20</span>
+        <div class="v-divider"></div>
+        <div class="pill-stat">
+          <span class="stat-label">CAM DIST</span>
+          <span id="hud-dist" class="stat-value mono">12.20</span>
         </div>
-      </div>
-    </div>
+      </header>
 
-    <!-- Bottom-Center Onboarding Hint -->
-    <div id="onboarding-hint" class="hud-panel hud-element">
-      Drag to Orbit · Scroll to Zoom · Press <kbd>H</kbd> to Hide HUD
+      <!-- Bottom-Left Collapsible Physics & Geodesic Drawer -->
+      <section id="physics-card" class="panel" data-collapsed="true">
+        <button id="physics-header" class="card-header" type="button" aria-expanded="false">
+          <span class="card-title">PHYSICS &amp; GEODESICS</span>
+          <span class="chevron" aria-hidden="true">▾</span>
+        </button>
+
+        <div id="physics-body" class="card-body">
+          <div class="sub-label">LIVE GENERAL RELATIVITY</div>
+          <div id="live-equations" class="equations-box mono"></div>
+
+          <div class="sub-label">2D GEODESIC MINI-MAP</div>
+          <canvas id="geodesic-minimap" width="276" height="156"></canvas>
+          <div id="probe-readout" class="probe-readout mono">
+            Hover to probe ray impact parameter
+          </div>
+
+          <button id="verify-shadow-btn" class="btn-secondary" type="button">
+            <span>Verify Shadow</span>
+            <span id="shadow-badge" class="verify-badge mono">b<sub>c</sub> ≈ 2.60 r<sub>s</sub></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right-Edge Unified Inspector -->
+      <aside id="inspector-panel" class="panel">
+        <div class="inspector-header">
+          <span class="card-title">INSPECTOR</span>
+          <button id="hide-hud-btn" class="btn-ghost mono" type="button" title="Toggle HUD (H)">
+            [H] Hide HUD
+          </button>
+        </div>
+
+        <div class="inspector-section">
+          <div class="sub-label">ASTROPHYSICS</div>
+
+          <div class="control-row">
+            <div class="control-head">
+              <label for="slider-mass">Mass (M)</label>
+              <span id="val-mass" class="control-val mono">0.50</span>
+            </div>
+            <input id="slider-mass" class="hairline-slider" type="range" min="0.1" max="5.0" step="0.05" value="0.5" />
+          </div>
+
+          <div class="control-row">
+            <div class="control-head">
+              <label for="slider-brightness">Disk Brightness</label>
+              <span id="val-brightness" class="control-val mono">1.65</span>
+            </div>
+            <input id="slider-brightness" class="hairline-slider" type="range" min="0.0" max="4.0" step="0.05" value="1.65" />
+          </div>
+
+          <div class="control-row-inline">
+            <span class="inline-label">Integrator</span>
+            <div class="segmented" id="seg-integrator" role="group" aria-label="Integrator">
+              <button type="button" data-value="euler">Euler</button>
+              <button type="button" data-value="rk4" class="active">RK4</button>
+            </div>
+          </div>
+
+          <label class="toggle-row" for="toggle-doppler">
+            <span>Doppler Beaming</span>
+            <input id="toggle-doppler" type="checkbox" checked />
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          </label>
+
+          <label class="toggle-row" for="toggle-annotations">
+            <span>Annotations</span>
+            <input id="toggle-annotations" type="checkbox" />
+            <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          </label>
+        </div>
+
+        <div class="h-divider"></div>
+
+        <div class="inspector-section">
+          <div class="sub-label">CAMERA &amp; EXPORT</div>
+          <div class="preset-grid">
+            <button id="preset-edge" class="btn-grid" type="button">Edge-On</button>
+            <button id="preset-top" class="btn-grid" type="button">Top-Down</button>
+            <button id="preset-ring" class="btn-grid" type="button">Einstein Ring</button>
+            <button id="btn-capture" class="btn-grid" type="button">Capture PNG</button>
+          </div>
+        </div>
+
+        <div class="h-divider"></div>
+
+        <div class="inspector-section" id="engine-section" data-collapsed="true">
+          <button id="engine-header" class="section-toggle" type="button" aria-expanded="false">
+            <span class="sub-label">ENGINE &amp; GPU</span>
+            <span class="chevron" aria-hidden="true">▾</span>
+          </button>
+
+          <div id="engine-body" class="engine-body">
+            <div class="control-row-inline">
+              <span class="inline-label">Render Scale</span>
+              <div class="segmented" id="seg-scale" role="group" aria-label="Render Scale">
+                <button type="button" data-value="0.5">0.5x</button>
+                <button type="button" data-value="0.75" class="active">0.75x</button>
+                <button type="button" data-value="1.0">1.0x</button>
+              </div>
+            </div>
+
+            <label class="toggle-row" for="toggle-autoscale">
+              <span>Auto-scale while orbiting</span>
+              <input id="toggle-autoscale" type="checkbox" checked />
+              <span class="toggle-track"><span class="toggle-thumb"></span></span>
+            </label>
+
+            <div class="control-row">
+              <div class="control-head">
+                <label for="slider-steps">Max Steps</label>
+                <span id="val-steps" class="control-val mono">220</span>
+              </div>
+              <input id="slider-steps" class="hairline-slider" type="range" min="100" max="800" step="10" value="220" />
+            </div>
+
+            <div class="control-row">
+              <div class="control-head">
+                <label for="slider-stepscale">Step Scale</label>
+                <span id="val-stepscale" class="control-val mono">1.00</span>
+              </div>
+              <input id="slider-stepscale" class="hairline-slider" type="range" min="0.25" max="2.5" step="0.05" value="1.0" />
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Bottom-Center Onboarding Hint -->
+      <div id="onboarding-hint" class="panel mono">
+        Drag to Orbit · Scroll to Zoom · [H] Hide HUD
+      </div>
     </div>
 
     <!-- Minimal pill shown only when HUD is hidden -->
-    <button id="show-hud-pill" class="hud-panel hud-button" type="button" hidden>
-      Show HUD [H]
+    <button id="show-hud-pill" class="panel btn-ghost mono" type="button">
+      [H] Show HUD
     </button>
-
-    <!-- Bottom-Left Collapsible Physics & Geodesics Drawer -->
-    <div id="physics-drawer-container" class="hud-element">
-      <button id="physics-toggle" class="hud-panel hud-button" type="button" aria-expanded="false">
-        Physics &amp; Geodesics [+]
-      </button>
-      <div id="physics-drawer" class="hud-panel" hidden>
-        <div class="drawer-section-title">LIVE GENERAL RELATIVITY</div>
-        <div id="live-equations" class="equations-box"></div>
-
-        <div class="drawer-header-row">
-          <span class="drawer-section-title">2D GEODESIC MINI-MAP (HOVER TO PROBE)</span>
-        </div>
-        <canvas id="geodesic-minimap" width="344" height="190"></canvas>
-        <div id="probe-readout" class="probe-readout">
-          Move cursor across left edge to probe a live geodesic ray.
-        </div>
-
-        <div class="validator-row">
-          <button id="verify-shadow-btn" class="hud-panel hud-button validator-btn" type="button">
-            Verify Shadow (b<sub>c</sub> ≈ 2.6 r<sub>s</sub>)
-          </button>
-          <div id="shadow-result" class="shadow-result"></div>
-        </div>
-      </div>
-    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

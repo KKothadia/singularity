@@ -3,64 +3,33 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
 import { code, uniform, uv, vec3, wgslFn } from 'three/tsl';
-import { Pane } from 'tweakpane';
 import { sampleRayPath, validateShadowRadius } from './physics/math.ts';
 import shaderSource from './shaders/main.wgsl?raw';
 
-type PerformanceProfile = 'eco' | 'balanced' | 'reference';
 type IntegratorChoice = 'rk4' | 'euler';
 
-interface TweakpaneBinding {
-  on(event: 'change', handler: () => void): TweakpaneBinding;
-}
-
-interface TweakpaneContainer {
-  addFolder(params: { title: string; expanded?: boolean }): TweakpaneContainer;
-  addBinding<T extends object, K extends keyof T>(
-    obj: T,
-    key: K,
-    opts?: {
-      label?: string;
-      min?: number;
-      max?: number;
-      step?: number;
-      readonly?: boolean;
-      options?: Record<string, string>;
-    }
-  ): TweakpaneBinding;
-  addButton(params: { title: string }): { on(event: 'click', handler: () => void): void };
-  refresh?(): void;
-  element?: HTMLElement;
-}
-
 interface SimulationParams {
-  profile: PerformanceProfile;
   mass: number;
   diskBrightness: number;
   dopplerBeaming: boolean;
   integrator: IntegratorChoice;
   annotations: boolean;
+  renderScale: number;
+  autoScaleOrbit: boolean;
   maxSteps: number;
   stepScale: number;
-  renderScale: number;
 }
 
-const PROFILE_PRESETS: Record<PerformanceProfile, { renderScale: number; maxSteps: number }> = {
-  eco: { renderScale: 0.5, maxSteps: 120 },
-  balanced: { renderScale: 0.75, maxSteps: 220 },
-  reference: { renderScale: 1.0, maxSteps: 450 },
-};
-
 const params: SimulationParams = {
-  profile: 'balanced',
   mass: 0.5, // rs = 2 * M = 1.0
   diskBrightness: 1.65,
   dopplerBeaming: true,
   integrator: 'rk4',
   annotations: false,
-  maxSteps: PROFILE_PRESETS.balanced.maxSteps,
+  renderScale: 0.75,
+  autoScaleOrbit: true,
+  maxSteps: 220,
   stepScale: 1.0,
-  renderScale: PROFILE_PRESETS.balanced.renderScale,
 };
 
 function parseWgslEntry(source: string): { helpers: string; entry: string } {
@@ -84,8 +53,8 @@ function showWebGPUFallback(reason: string): void {
     'flex-direction: column',
     'align-items: center',
     'justify-content: center',
-    'background: radial-gradient(circle at center, #0d1321 0%, #04050a 100%)',
-    'color: #f1f5f9',
+    'background: #07090d',
+    'color: #ECEEF2',
     'padding: 2rem',
     'text-align: center',
     'z-index: 9999',
@@ -93,20 +62,28 @@ function showWebGPUFallback(reason: string): void {
 
   const title = document.createElement('h1');
   title.textContent = 'WebGPU Unavailable';
-  title.style.cssText = 'margin: 0 0 0.75rem; font-size: 1.75rem; color: #38bdf8;';
+  title.style.cssText = 'margin: 0 0 0.75rem; font-size: 1.5rem; color: #F59E0B;';
 
   const msg = document.createElement('p');
   msg.textContent =
     'Singularity requires WebGPU (Chrome or Edge 113+ with hardware acceleration enabled) to run real-time General Relativistic ray tracing.';
-  msg.style.cssText = 'max-width: 560px; line-height: 1.6; margin: 0 0 1rem; color: #cbd5e1; font-size: 1rem;';
+  msg.style.cssText = 'max-width: 520px; line-height: 1.6; margin: 0 0 1rem; color: #7C8594; font-size: 0.95rem;';
 
   const detail = document.createElement('code');
   detail.textContent = reason;
   detail.style.cssText =
-    'background: rgba(15,23,42,0.85); border: 1px solid rgba(248,113,113,0.45); padding: 0.6rem 1rem; border-radius: 6px; font-size: 0.9rem; color: #fca5a5;';
+    'background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 0.5rem 0.9rem; border-radius: 6px; font-size: 0.85rem; color: #ECEEF2;';
 
   overlay.append(title, msg, detail);
   document.body.appendChild(overlay);
+}
+
+function setSliderFill(input: HTMLInputElement): void {
+  const min = Number(input.min);
+  const max = Number(input.max);
+  const val = Number(input.value);
+  const pct = ((val - min) / Math.max(max - min, 0.0001)) * 100;
+  input.style.background = `linear-gradient(to right, #F59E0B ${pct}%, rgba(255, 255, 255, 0.14) ${pct}%)`;
 }
 
 function updateLiveEquations(el: HTMLElement | null): void {
@@ -114,13 +91,13 @@ function updateLiveEquations(el: HTMLElement | null): void {
   const rs = 2 * params.mass;
   const rPhoton = 1.5 * rs;
   const shadow = 2.598 * rs;
-  const solverLabel = params.integrator === 'rk4' ? 'RK4 (O(h⁴))' : 'Euler (O(h) — Drifts)';
+  const solverLabel = params.integrator === 'rk4' ? 'RK4 O(h⁴)' : 'Euler O(h)';
   el.innerHTML = [
-    `r<sub>s</sub> = 2GM/c² = 2M = <span class="eq-val">${rs.toFixed(2)}</span>`,
-    `r<sub>ph</sub> = 1.5 r<sub>s</sub> = <span class="eq-val">${rPhoton.toFixed(2)}</span>  |  b<sub>c</sub> ≈ <span class="eq-val">${shadow.toFixed(2)}</span>`,
-    `d²x/dλ² = -(3/2) r<sub>s</sub> (|x×v|² / r⁵) x`,
-    `Solver: <span class="eq-val">${solverLabel}</span> | h = 0.02·r·<span class="eq-val">${params.stepScale.toFixed(2)}</span>`,
-    `Doppler: <span class="eq-val">${params.dopplerBeaming ? 'ON (I_obs = D³·I_em)' : 'OFF (Symmetric)'}</span>`,
+    `<span class="eq-sym">r<sub>s</sub> = 2GM/c² =</span> <span class="eq-val">${rs.toFixed(2)}</span>  <span class="eq-sym">| r<sub>ph</sub> =</span> <span class="eq-val">${rPhoton.toFixed(2)}</span>`,
+    `<span class="eq-sym">b<sub>c</sub> = (3√3/2) r<sub>s</sub> ≈</span> <span class="eq-val">${shadow.toFixed(2)}</span>`,
+    `<span class="eq-sym">d²x/dλ² = -(3/2) r<sub>s</sub> (|x×v|²/r⁵) x</span>`,
+    `<span class="eq-sym">Solver:</span> <span class="eq-val">${solverLabel}</span>  <span class="eq-sym">| h = 0.02r·</span><span class="eq-val">${params.stepScale.toFixed(2)}</span>`,
+    `<span class="eq-sym">Beaming:</span> <span class="eq-val">${params.dopplerBeaming ? 'D³ ON' : 'OFF'}</span>`,
   ].join('<br/>');
 }
 
@@ -146,8 +123,8 @@ function drawGeodesicMiniMap(
 
   const toScreen = (x: number, z: number): [number, number] => [cx + z * scale, cy - x * scale];
 
-  // Subtle polar grid
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+  // Subtle polar grid rings (0.06 white opacity)
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
   ctx.lineWidth = 1;
   for (const ringMul of [3, 6, 9]) {
     ctx.beginPath();
@@ -155,7 +132,7 @@ function drawGeodesicMiniMap(
     ctx.stroke();
   }
 
-  // 7 baseline sample light rays
+  // 7 baseline sample light rays (subdued slate/amber)
   const impactFactors = [-5.2, -3.4, -2.2, 0.5, 2.2, 3.4, 5.2];
   for (const factor of impactFactors) {
     const b = factor * rs;
@@ -163,7 +140,7 @@ function drawGeodesicMiniMap(
       { x: b, y: 0, z: -12 * rs },
       { x: 0, y: 0, z: 1 },
       params.mass,
-      360,
+      340,
       params.stepScale
     );
 
@@ -174,19 +151,19 @@ function drawGeodesicMiniMap(
       else ctx.lineTo(sx, sy);
     }
     ctx.strokeStyle =
-      outcome === 'captured' ? 'rgba(251, 146, 60, 0.55)' : 'rgba(56, 189, 248, 0.55)';
-    ctx.lineWidth = 1.3;
+      outcome === 'captured' ? 'rgba(245, 158, 11, 0.45)' : 'rgba(236, 238, 242, 0.28)';
+    ctx.lineWidth = 1.1;
     ctx.stroke();
   }
 
-  // Interactive hovered probe ray
+  // Highlighted interactive probe ray in warm amber (#F59E0B)
   if (probeImpactFactor !== null) {
     const b = probeImpactFactor * rs;
     const { points, outcome } = sampleRayPath(
       { x: b, y: 0, z: -12 * rs },
       { x: 0, y: 0, z: 1 },
       params.mass,
-      480,
+      460,
       params.stepScale
     );
 
@@ -196,8 +173,8 @@ function drawGeodesicMiniMap(
       if (i === 0) ctx.moveTo(sx, sy);
       else ctx.lineTo(sx, sy);
     }
-    ctx.strokeStyle = outcome === 'captured' ? '#f87171' : '#fde047';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#F59E0B';
+    ctx.lineWidth = 2.0;
     ctx.stroke();
 
     if (probeReadout) {
@@ -206,26 +183,26 @@ function drawGeodesicMiniMap(
       const deflDeg = ((deflRad * 180) / Math.PI).toFixed(1);
       probeReadout.textContent =
         outcome === 'captured'
-          ? `Probe b = ${Math.abs(probeImpactFactor).toFixed(2)} r_s (< 2.60 r_s) → CAPTURED by Event Horizon`
-          : `Probe b = ${Math.abs(probeImpactFactor).toFixed(2)} r_s → ESCAPED (deflection ≈ ${deflDeg}°)`;
-      probeReadout.style.color = outcome === 'captured' ? '#fca5a5' : '#fde047';
+          ? `b = ${Math.abs(probeImpactFactor).toFixed(2)} r_s → CAPTURED (r < r_s)`
+          : `b = ${Math.abs(probeImpactFactor).toFixed(2)} r_s → ESCAPED (Δφ ≈ ${deflDeg}°)`;
+      probeReadout.style.color = '#ECEEF2';
     }
   }
 
   // Photon sphere (1.5 * rs)
   ctx.save();
-  ctx.setLineDash([4, 3]);
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
-  ctx.lineWidth = 1.3;
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(cx, cy, rPhoton * scale, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
-  // Event horizon (rs)
-  ctx.fillStyle = '#020308';
-  ctx.strokeStyle = '#f87171';
-  ctx.lineWidth = 1.6;
+  // Crisp white/amber event horizon circle
+  ctx.fillStyle = '#04050a';
+  ctx.strokeStyle = '#ECEEF2';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.arc(cx, cy, Math.max(rs * scale, 3), 0, Math.PI * 2);
   ctx.fill();
@@ -233,13 +210,11 @@ function drawGeodesicMiniMap(
 }
 
 interface AnnotationAnchor {
-  id: string;
   label: string;
   sub: string;
   worldPos: THREE.Vector3;
   offsetX: number;
   offsetY: number;
-  amber?: boolean;
 }
 
 function updateAnnotationsOverlay(
@@ -254,7 +229,6 @@ function updateAnnotationsOverlay(
   const w = window.innerWidth;
   const h = window.innerHeight;
 
-  // Build camera basis matching the WGSL shader's fovScale = 0.75
   const forward = new THREE.Vector3().subVectors(controls.target, camera.position).normalize();
   const upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).normalize();
   const right = new THREE.Vector3().crossVectors(forward, upVec).normalize();
@@ -273,37 +247,32 @@ function updateAnnotationsOverlay(
 
   const anchors: AnnotationAnchor[] = [
     {
-      id: 'horizon',
       label: 'Event Horizon',
       sub: `r_s = ${rs.toFixed(2)}`,
       worldPos: new THREE.Vector3(0, 0, 0),
-      offsetX: -155,
-      offsetY: 115,
+      offsetX: -145,
+      offsetY: 110,
     },
     {
-      id: 'shadow',
       label: 'Apparent Shadow',
       sub: `b_c ≈ ${(2.598 * rs).toFixed(2)} (2.6 r_s)`,
       worldPos: new THREE.Vector3(2.598 * rs, 0, 0),
-      offsetX: 145,
-      offsetY: 115,
+      offsetX: 140,
+      offsetY: 110,
     },
     {
-      id: 'lensed',
       label: 'Lensed Secondary Disk',
       sub: 'Back of disk bent over shadow',
       worldPos: new THREE.Vector3(0, 2.75 * rs, 0),
       offsetX: 0,
-      offsetY: -95,
+      offsetY: -90,
     },
     {
-      id: 'doppler',
       label: 'Doppler Boost (D³)',
       sub: 'Approaching plasma',
       worldPos: new THREE.Vector3(-4.8 * rs, 0, 0),
-      offsetX: -120,
-      offsetY: -105,
-      amber: true,
+      offsetX: -115,
+      offsetY: -100,
     },
   ];
 
@@ -316,12 +285,11 @@ function updateAnnotationsOverlay(
     if (!pt) continue;
     const [px, py] = pt;
     const lx = Math.max(95, Math.min(w - 95, px + a.offsetX));
-    const ly = Math.max(85, Math.min(h - 60, py + a.offsetY));
-    const stroke = a.amber ? 'rgba(251,191,36,0.75)' : 'rgba(56,189,248,0.75)';
+    const ly = Math.max(80, Math.min(h - 60, py + a.offsetY));
 
-    svgHtml += `<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${stroke}" stroke-width="1.3" stroke-dasharray="3 3" />`;
-    svgHtml += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3.5" fill="${stroke}" />`;
-    labelsHtml += `<div class="anno-badge${a.amber ? ' amber' : ''}" style="left:${lx.toFixed(1)}px;top:${ly.toFixed(1)}px"><strong>${a.label}</strong><br/>${a.sub}</div>`;
+    svgHtml += `<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="rgba(245,158,11,0.55)" stroke-width="1" stroke-dasharray="3 3" />`;
+    svgHtml += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3" fill="#F59E0B" />`;
+    labelsHtml += `<div class="anno-badge mono" style="left:${lx.toFixed(1)}px;top:${ly.toFixed(1)}px"><strong>${a.label}</strong><br/>${a.sub}</div>`;
   }
 
   svg.innerHTML = svgHtml;
@@ -347,7 +315,9 @@ async function init() {
     return;
   }
 
+  let activeScale = params.renderScale;
   const applyRenderScale = (scale: number) => {
+    activeScale = scale;
     const cappedDpr = Math.min(window.devicePixelRatio || 1, 1.0);
     renderer.setPixelRatio(cappedDpr * scale);
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -373,6 +343,21 @@ async function init() {
   controls.maxDistance = 45.0;
   controls.target.set(0, 0, 0);
   controls.update();
+
+  // Dynamic resolution scaling while orbiting
+  let isOrbiting = false;
+  controls.addEventListener('start', () => {
+    isOrbiting = true;
+    if (params.autoScaleOrbit && activeScale !== 0.5) {
+      applyRenderScale(0.5);
+    }
+  });
+  controls.addEventListener('end', () => {
+    isOrbiting = false;
+    if (params.autoScaleOrbit && activeScale !== params.renderScale) {
+      applyRenderScale(params.renderScale);
+    }
+  });
 
   const { helpers, entry } = parseWgslEntry(shaderSource);
   const traceBlackHoleFn = wgslFn(entry, helpers ? [code(helpers)] : []);
@@ -409,35 +394,31 @@ async function init() {
   const mesh = new THREE.Mesh(geometry, material);
   scene.add(mesh);
 
-  // HUD DOM references
+  // Cached DOM references (updated at <= 5 Hz)
+  const hudRoot = document.getElementById('hud-root');
+  const showHudPill = document.getElementById('show-hud-pill');
+  const hideHudBtn = document.getElementById('hide-hud-btn');
+  const onboardingHint = document.getElementById('onboarding-hint');
+
   const hudFps = document.getElementById('hud-fps');
   const hudMs = document.getElementById('hud-ms');
   const hudRays = document.getElementById('hud-rays');
   const hudRs = document.getElementById('hud-rs');
   const hudPhoton = document.getElementById('hud-photon');
   const hudDist = document.getElementById('hud-dist');
-  const onboardingHint = document.getElementById('onboarding-hint');
-  const showHudPill = document.getElementById('show-hud-pill');
+
   const annotationsSvg = document.getElementById('annotations-overlay') as SVGSVGElement | null;
   const annotationsLabels = document.getElementById('annotations-labels');
 
-  // Fade onboarding hint after first interaction
-  canvas.addEventListener(
-    'pointerdown',
-    () => {
-      onboardingHint?.classList.add('fade-out');
-    },
-    { once: true }
-  );
-
-  // Collapsible Physics & Geodesics drawer (zero CPU overhead when closed)
-  const drawerToggle = document.getElementById('physics-toggle');
-  const drawerPanel = document.getElementById('physics-drawer');
+  // Physics & Geodesics drawer
+  const physicsCard = document.getElementById('physics-card');
+  const physicsHeader = document.getElementById('physics-header');
   const equationsEl = document.getElementById('live-equations');
   const minimapCanvas = document.getElementById('geodesic-minimap') as HTMLCanvasElement | null;
   const probeReadout = document.getElementById('probe-readout');
   const verifyShadowBtn = document.getElementById('verify-shadow-btn');
-  const shadowResultEl = document.getElementById('shadow-result');
+  const shadowBadge = document.getElementById('shadow-badge');
+
   let isDrawerOpen = false;
   let probeImpactFactor: number | null = null;
 
@@ -447,17 +428,13 @@ async function init() {
     drawGeodesicMiniMap(minimapCanvas, probeImpactFactor, probeReadout);
   };
 
-  drawerToggle?.addEventListener('click', () => {
+  physicsHeader?.addEventListener('click', () => {
     isDrawerOpen = !isDrawerOpen;
-    if (drawerPanel) drawerPanel.hidden = !isDrawerOpen;
-    drawerToggle.textContent = isDrawerOpen
-      ? 'Physics & Geodesics [−]'
-      : 'Physics & Geodesics [+]';
-    drawerToggle.setAttribute('aria-expanded', String(isDrawerOpen));
+    physicsCard?.setAttribute('data-collapsed', String(!isDrawerOpen));
+    physicsHeader.setAttribute('aria-expanded', String(isDrawerOpen));
     refreshDrawerIfOpen();
   });
 
-  // Interactive hover ray probing on the 2D geodesic mini-map
   minimapCanvas?.addEventListener('mousemove', (ev) => {
     if (!isDrawerOpen) return;
     const rect = minimapCanvas.getBoundingClientRect();
@@ -472,163 +449,183 @@ async function init() {
   minimapCanvas?.addEventListener('mouseleave', () => {
     probeImpactFactor = null;
     if (probeReadout) {
-      probeReadout.textContent = 'Move cursor across canvas to probe a live geodesic ray.';
+      probeReadout.textContent = 'Hover to probe ray impact parameter';
       probeReadout.style.color = '';
     }
     refreshDrawerIfOpen();
   });
 
-  // In-browser Volume 8 Shadow Radius Validator
   verifyShadowBtn?.addEventListener('click', () => {
     const res = validateShadowRadius(params.mass);
-    if (shadowResultEl) {
-      shadowResultEl.textContent = `Measured: ${res.ratioToRs.toFixed(4)} r_s | Analytical: ${res.theoreticalRatio.toFixed(4)} r_s | Error: ${(res.relativeError * 100).toFixed(3)}% ✓`;
+    if (shadowBadge) {
+      shadowBadge.textContent = `${res.ratioToRs.toFixed(4)} r_s (${(res.relativeError * 100).toFixed(3)}% err) ✓`;
+      shadowBadge.classList.add('verified');
     }
   });
 
-  const syncHudMetrics = () => {
+  const syncMetricPill = () => {
     const rs = 2 * params.mass;
     if (hudRs) hudRs.textContent = rs.toFixed(2);
     if (hudPhoton) hudPhoton.textContent = (1.5 * rs).toFixed(2);
   };
-  syncHudMetrics();
+  syncMetricPill();
 
-  // Top-right Tweakpane controls
-  const pane = new Pane({ title: 'Observatory Controls' }) as unknown as TweakpaneContainer;
+  // Onboarding fade out
+  canvas.addEventListener(
+    'pointerdown',
+    () => {
+      onboardingHint?.classList.add('fade-out');
+    },
+    { once: true }
+  );
 
+  // HUD Hide/Show ([H])
   let hudHidden = false;
   const toggleHudVisibility = () => {
     hudHidden = !hudHidden;
-    document.querySelectorAll<HTMLElement>('.hud-element').forEach((el) => {
-      el.style.display = hudHidden ? 'none' : '';
-    });
-    const paneEl = pane.element ?? (document.querySelector('.tp-dfwv') as HTMLElement | null);
-    if (paneEl) paneEl.style.display = hudHidden ? 'none' : '';
-    if (showHudPill) showHudPill.hidden = !hudHidden;
+    hudRoot?.classList.toggle('hud-hidden', hudHidden);
+    showHudPill?.classList.toggle('visible', hudHidden);
   };
-
+  hideHudBtn?.addEventListener('click', toggleHudVisibility);
+  showHudPill?.addEventListener('click', toggleHudVisibility);
   window.addEventListener('keydown', (e) => {
     if (e.key === 'h' || e.key === 'H') {
       toggleHudVisibility();
     }
   });
-  showHudPill?.addEventListener('click', toggleHudVisibility);
 
-  // Science & Physics Controls (Primary)
-  const scienceFolder = pane.addFolder({ title: 'Astrophysics & Solver' });
-  scienceFolder
-    .addBinding(params, 'mass', { label: 'Mass (M)', min: 0.1, max: 5.0, step: 0.05 })
-    .on('change', () => {
-      syncHudMetrics();
-      refreshDrawerIfOpen();
+  // Wire Custom Inspector Sliders
+  const bindSlider = (
+    sliderId: string,
+    valId: string,
+    decimals: number,
+    onChange: (v: number) => void
+  ) => {
+    const slider = document.getElementById(sliderId) as HTMLInputElement | null;
+    const valEl = document.getElementById(valId);
+    if (!slider) return;
+    setSliderFill(slider);
+    slider.addEventListener('input', () => {
+      const v = Number(slider.value);
+      setSliderFill(slider);
+      if (valEl) valEl.textContent = v.toFixed(decimals);
+      onChange(v);
     });
-  scienceFolder
-    .addBinding(params, 'diskBrightness', {
-      label: 'Disk Brightness',
-      min: 0.0,
-      max: 4.0,
-      step: 0.05,
-    })
-    .on('change', refreshDrawerIfOpen);
-  scienceFolder
-    .addBinding(params, 'dopplerBeaming', { label: 'Doppler Beaming' })
-    .on('change', refreshDrawerIfOpen);
-  scienceFolder
-    .addBinding(params, 'integrator', {
-      label: 'Integrator',
-      options: {
-        'RK4 (Accurate)': 'rk4',
-        'Euler (Drifts)': 'euler',
-      },
-    })
-    .on('change', refreshDrawerIfOpen);
-  scienceFolder
-    .addBinding(params, 'annotations', { label: 'Annotations' })
-    .on('change', () => {
-      if (annotationsSvg) {
-        annotationsSvg.style.display = params.annotations ? 'block' : 'none';
+  };
+
+  bindSlider('slider-mass', 'val-mass', 2, (v) => {
+    params.mass = v;
+    syncMetricPill();
+    refreshDrawerIfOpen();
+  });
+  bindSlider('slider-brightness', 'val-brightness', 2, (v) => {
+    params.diskBrightness = v;
+  });
+  bindSlider('slider-steps', 'val-steps', 0, (v) => {
+    params.maxSteps = v;
+    refreshDrawerIfOpen();
+  });
+  bindSlider('slider-stepscale', 'val-stepscale', 2, (v) => {
+    params.stepScale = v;
+    refreshDrawerIfOpen();
+  });
+
+  // Segmented Controls
+  const bindSegmented = (containerId: string, onSelect: (val: string) => void) => {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('button'));
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        buttons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const val = btn.dataset.value ?? '';
+        onSelect(val);
+      });
+    });
+  };
+
+  bindSegmented('seg-integrator', (val) => {
+    params.integrator = val === 'euler' ? 'euler' : 'rk4';
+    refreshDrawerIfOpen();
+  });
+
+  bindSegmented('seg-scale', (val) => {
+    const parsed = Number(val);
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      params.renderScale = parsed;
+      if (!isOrbiting || !params.autoScaleOrbit) {
+        applyRenderScale(params.renderScale);
       }
-      if (annotationsLabels) annotationsLabels.hidden = !params.annotations;
-    });
+    }
+  });
+
+  // Toggles
+  const dopplerToggle = document.getElementById('toggle-doppler') as HTMLInputElement | null;
+  dopplerToggle?.addEventListener('change', () => {
+    params.dopplerBeaming = dopplerToggle.checked;
+    refreshDrawerIfOpen();
+  });
+
+  const annotationsToggle = document.getElementById('toggle-annotations') as HTMLInputElement | null;
+  annotationsToggle?.addEventListener('change', () => {
+    params.annotations = annotationsToggle.checked;
+    if (annotationsSvg) {
+      annotationsSvg.style.display = params.annotations ? 'block' : 'none';
+    }
+    if (annotationsLabels) {
+      annotationsLabels.hidden = !params.annotations;
+    }
+  });
+
+  const autoScaleToggle = document.getElementById('toggle-autoscale') as HTMLInputElement | null;
+  autoScaleToggle?.addEventListener('change', () => {
+    params.autoScaleOrbit = autoScaleToggle.checked;
+    if (!params.autoScaleOrbit) {
+      applyRenderScale(params.renderScale);
+    }
+  });
 
   // Camera Presets & Capture
-  const cameraFolder = pane.addFolder({ title: 'Camera & Capture' });
   const setCameraPreset = (x: number, y: number, z: number) => {
     viewCamera.position.set(x, y, z);
     controls.target.set(0, 0, 0);
     controls.update();
   };
-  cameraFolder.addButton({ title: 'Edge-On Disk' }).on('click', () => {
+  document.getElementById('preset-edge')?.addEventListener('click', () => {
     setCameraPreset(0, 0.35, 13.5);
   });
-  cameraFolder.addButton({ title: 'Top-Down Shadow' }).on('click', () => {
+  document.getElementById('preset-top')?.addEventListener('click', () => {
     setCameraPreset(0, 15.0, 0.01);
   });
-  cameraFolder.addButton({ title: 'Einstein Ring' }).on('click', () => {
+  document.getElementById('preset-ring')?.addEventListener('click', () => {
     setCameraPreset(0, 1.4, 11.0);
   });
-  cameraFolder.addButton({ title: 'Capture PNG' }).on('click', () => {
+  document.getElementById('btn-capture')?.addEventListener('click', () => {
     renderer.render(scene, quadCamera);
     const link = document.createElement('a');
     link.download = `singularity-M${params.mass.toFixed(2)}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   });
-  cameraFolder.addButton({ title: 'Hide HUD [H]' }).on('click', toggleHudVisibility);
 
-  // Engine & GPU Diagnostics (Collapsed by default for clean hierarchy)
-  const engineFolder = pane.addFolder({ title: 'Engine & GPU', expanded: false });
-  engineFolder
-    .addBinding(params, 'profile', {
-      label: 'Profile',
-      options: {
-        'Eco (0.5× / 120)': 'eco',
-        'Balanced (0.75× / 220)': 'balanced',
-        'Reference (1.0× / 450)': 'reference',
-      },
-    })
-    .on('change', () => {
-      const preset = PROFILE_PRESETS[params.profile];
-      params.renderScale = preset.renderScale;
-      params.maxSteps = preset.maxSteps;
-      applyRenderScale(params.renderScale);
-      pane.refresh?.();
-      refreshDrawerIfOpen();
-    });
-  engineFolder
-    .addBinding(params, 'maxSteps', {
-      label: 'Max Steps',
-      min: 100,
-      max: 800,
-      step: 10,
-    })
-    .on('change', refreshDrawerIfOpen);
-  engineFolder
-    .addBinding(params, 'stepScale', {
-      label: 'Step Scale',
-      min: 0.25,
-      max: 2.5,
-      step: 0.05,
-    })
-    .on('change', refreshDrawerIfOpen);
-  engineFolder
-    .addBinding(params, 'renderScale', {
-      label: 'Render Scale',
-      min: 0.5,
-      max: 1.0,
-      step: 0.05,
-    })
-    .on('change', () => {
-      applyRenderScale(params.renderScale);
-    });
+  // Collapsible Engine & GPU section
+  const engineSection = document.getElementById('engine-section');
+  const engineHeader = document.getElementById('engine-header');
+  engineHeader?.addEventListener('click', () => {
+    const collapsed = engineSection?.getAttribute('data-collapsed') === 'true';
+    engineSection?.setAttribute('data-collapsed', String(!collapsed));
+    engineHeader.setAttribute('aria-expanded', String(collapsed));
+  });
 
   window.addEventListener('resize', () => {
-    applyRenderScale(params.renderScale);
+    applyRenderScale(isOrbiting && params.autoScaleOrbit ? 0.5 : params.renderScale);
     uResolution.value.set(window.innerWidth, window.innerHeight);
   });
 
+  // Render loop: strictly decoupled from DOM mutations (telemetry throttled to 5 Hz / 200 ms)
   let frameCount = 0;
-  let lastFpsTime = performance.now();
+  let lastTelemetryTime = performance.now();
   const startTime = performance.now();
 
   function animate(now = performance.now()) {
@@ -654,8 +651,8 @@ async function init() {
     }
 
     frameCount++;
-    if (now - lastFpsTime >= 400) {
-      const elapsed = now - lastFpsTime;
+    const elapsed = now - lastTelemetryTime;
+    if (elapsed >= 200) {
       const fps = Math.round((frameCount * 1000) / elapsed);
       const frameMs = elapsed / Math.max(frameCount, 1);
       const raysPerSecM = (canvas.width * canvas.height * fps) / 1_000_000;
@@ -664,8 +661,9 @@ async function init() {
       if (hudMs) hudMs.textContent = `${frameMs.toFixed(1)} ms`;
       if (hudRays) hudRays.textContent = `${raysPerSecM.toFixed(1)} M/s`;
       if (hudDist) hudDist.textContent = viewCamera.position.distanceTo(controls.target).toFixed(2);
+
       frameCount = 0;
-      lastFpsTime = now;
+      lastTelemetryTime = now;
     }
   }
 
